@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/stage8")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class JobSelectionController {
 
     private final JobSelectionService service;

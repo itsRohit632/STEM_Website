@@ -1,3 +1,4 @@
+// src/main/java/com/projectmanagement/service/CustomUserDetailsService.java
 package com.projectmanagement.service;
 
 import com.projectmanagement.model.User;
@@ -28,19 +29,19 @@ public class CustomUserDetailsService implements UserDetailsService {
                     new UsernameNotFoundException("User not found with email: " + normalized)
                 );
 
-        // map your RoleName enum to GrantedAuthority
+        // map each RoleName enum (already "ROLE_ADMIN"/"ROLE_USER") to GrantedAuthority
         List<GrantedAuthority> authorities = user.getRoles().stream()
             .map(role -> new SimpleGrantedAuthority(role.getName().name()))
             .collect(Collectors.toList());
 
-        // build the UserDetails
+        // build and return Spring Security's UserDetails
         return new org.springframework.security.core.userdetails.User(
             user.getEmail(),
             user.getPassword(),
-            /* enabled */            true,
-            /* accountNonExpired */  true,
-            /* credentialsNonExpired*/ true,
-            /* accountNonLocked */   true,
+            true,   // enabled
+            true,   // accountNonExpired
+            true,   // credentialsNonExpired
+            true,   // accountNonLocked
             authorities
         );
     }

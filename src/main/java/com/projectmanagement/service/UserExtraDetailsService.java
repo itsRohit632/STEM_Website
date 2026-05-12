@@ -1,17 +1,22 @@
 package com.projectmanagement.service;
 
+import com.projectmanagement.exception.BadRequestException;
+import com.projectmanagement.exception.ResourceNotFoundException;
 import com.projectmanagement.model.User;
 import com.projectmanagement.model.UserDetails;
 import com.projectmanagement.repo.UserDetailsRepository;
 import com.projectmanagement.repo.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,7 +24,7 @@ import java.util.UUID;
 @Service
 public class UserExtraDetailsService {
 
-    @Value("${file.upload-dir}")
+    @Value("${file.upload-dir:uploads}")
     private String uploadDir;
 
     private final UserDetailsRepository userDetailsRepository;
@@ -49,7 +54,7 @@ public class UserExtraDetailsService {
 
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isEmpty()) {
-            return "User with email '" + email + "' not found!";
+            throw new ResourceNotFoundException("User with email '" + email + "' not found");
         }
 
         // Ensure upload directory exists
@@ -94,10 +99,26 @@ public class UserExtraDetailsService {
         if (file == null || file.isEmpty()) {
             return null;
         }
-        String originalName = file.getOriginalFilename();
-        String filename = UUID.randomUUID() + "_" + (originalName != null ? originalName : "");
-        Path target = uploadPath.resolve(filename);
-        file.transferTo(target.toFile());
+        String originalName = StringUtils.cleanPath(
+                file.getOriginalFilename() == null ? "upload" : file.getOriginalFilename());
+        String filename = UUID.randomUUID() + "_" + sanitizeFileName(originalName);
+        Path target = uploadPath.resolve(filename).normalize();
+        if (!target.startsWith(uploadPath)) {
+            throw new BadRequestException("Invalid uploaded filename");
+        }
+        try (InputStream inputStream = file.getInputStream()) {
+            Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+        }
         return filename;
+    }
+
+    private String sanitizeFileName(String value) {
+        String candidate = StringUtils.hasText(value) ? value.replace('\\', '/') : "upload";
+        int lastSlash = candidate.lastIndexOf('/');
+        if (lastSlash >= 0) {
+            candidate = candidate.substring(lastSlash + 1);
+        }
+        candidate = candidate.replaceAll("[^A-Za-z0-9 ._-]", "_").trim();
+        return StringUtils.hasText(candidate) ? candidate : "upload";
     }
 }

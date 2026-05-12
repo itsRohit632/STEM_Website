@@ -11,7 +11,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/stage3")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class Stage3Controller {
 
     private final Stage3Service stage3Service;
@@ -20,37 +19,60 @@ public class Stage3Controller {
         this.stage3Service = stage3Service;
     }
 
-    // 1) Submit a mock test record
+    /**
+     * Submit a mock test record for a user.
+     * POST /api/stage3/add?email=you@example.com
+     */
     @PostMapping({"/add", "/submit-score"})
-    public ResponseEntity<String> addMockTest(@RequestBody Stage3MockTest test) {
-        return ResponseEntity.ok(stage3Service.addMockTest(test));
+    public ResponseEntity<String> addMockTest(
+            @RequestParam("email") String email,
+            @RequestBody Stage3MockTest test
+    ) {
+        String result = stage3Service.addMockTest(email, test);
+        return ResponseEntity.ok(result);
     }
 
-    // 2a) Get all tests by query parameter
-    //    GET /api/stage3/tests?email=you@example.com
+    /**
+     * Get all tests by email (query param).
+     * GET /api/stage3/tests?email=you@example.com
+     */
     @GetMapping("/tests")
-    public ResponseEntity<List<Stage3MockTest>> getTestsByParam(@RequestParam String email) {
+    public ResponseEntity<List<Stage3MockTest>> getTestsByParam(
+            @RequestParam("email") String email
+    ) {
         return ResponseEntity.ok(stage3Service.getMockTests(email));
     }
 
-    // 2b) Get all tests by path variable
-    //    GET /api/stage3/tests/{email}
+    /**
+     * Get all tests by email (path variable).
+     * GET /api/stage3/tests/{email}
+     */
     @GetMapping("/tests/{email}")
-    public ResponseEntity<List<Stage3MockTest>> getTestsByPath(@PathVariable String email) {
+    public ResponseEntity<List<Stage3MockTest>> getTestsByPath(
+            @PathVariable("email") String email
+    ) {
         return ResponseEntity.ok(stage3Service.getMockTests(email));
     }
 
-    // 3a) Get summary by query parameter
-    //    GET /api/stage3/summary?email=you@example.com
+    /**
+     * Get summary by email (query param).
+     * GET /api/stage3/summary?email=you@example.com
+     */
     @GetMapping("/summary")
-    public ResponseEntity<Stage3MockDTO> getSummaryByParam(@RequestParam String email) {
+    public ResponseEntity<Stage3MockDTO> getSummaryByParam(
+            @RequestParam("email") String email
+    ) {
         return ResponseEntity.ok(stage3Service.getMockSummary(email));
     }
 
-    // 3b) Get summary by path variable
-    //    GET /api/stage3/summary/{email}
+    /**
+     * Get summary by email (path variable).
+     * GET /api/stage3/summary/{email}
+     */
     @GetMapping("/summary/{email}")
-    public ResponseEntity<Stage3MockDTO> getSummaryByPath(@PathVariable String email) {
+    public ResponseEntity<Stage3MockDTO> getSummaryByPath(
+            @PathVariable("email") String email
+    ) {
         return ResponseEntity.ok(stage3Service.getMockSummary(email));
     }
 }

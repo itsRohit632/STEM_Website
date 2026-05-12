@@ -1,23 +1,28 @@
+// src/main/java/com/projectmanagement/config/SecurityConfig.java
 package com.projectmanagement.config;
 
 import com.projectmanagement.security.JwtAuthenticationFilter;
 import com.projectmanagement.service.CustomUserDetailsService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
@@ -30,49 +35,47 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   CorsConfigurationSource corsSource) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsSource
+    ) throws Exception {
         http
-          // disable CSRF since we use JWTs
           .csrf(csrf -> csrf.disable())
-          // apply CORS config from WebConfig
           .cors(cors -> cors.configurationSource(corsSource))
-          // authorize requests
+          .exceptionHandling(ex -> ex
+              .accessDeniedHandler(accessDeniedHandler())
+              .authenticationEntryPoint((request, response, authException) ->
+                  response.sendError(401, "Unauthorized"))
+          )
           .authorizeHttpRequests(auth -> auth
-              // open these endpoints
-              .requestMatchers("/api/auth/**").permitAll()
+              .requestMatchers("/api/v1/auth/**").permitAll()
+              .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+              .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
               .requestMatchers("/error", "/error/**").permitAll()
-              // rest of your rules
-              .requestMatchers(HttpMethod.POST, "/api/materials/upload").hasRole("ADMIN")
-              .requestMatchers(HttpMethod.GET,
-                               "/api/materials/user",
-                               "/api/materials/download",
-                               "/api/stage7/**").authenticated()
               .anyRequest().authenticated()
           )
-          // no sessions—stateless API
           .sessionManagement(sm -> sm
               .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
           )
-          // JWT filter before username/password filter
           .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    /**
-     * Expose AuthenticationManager so it can be injected into AuthController.
-     * Configured to use your CustomUserDetailsService + BCrypt.
-     */
+    @Bean
+    public AccessDeniedHandler accessDeniedHandler() {
+        AccessDeniedHandlerImpl handler = new AccessDeniedHandlerImpl();
+        handler.setErrorPage(null);
+        return handler;
+    }
+
     @Bean
     public AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
         AuthenticationManagerBuilder authBuilder =
             http.getSharedObject(AuthenticationManagerBuilder.class);
-
         authBuilder
             .userDetailsService(userDetailsService)
             .passwordEncoder(passwordEncoder());
-
         return authBuilder.build();
     }
 

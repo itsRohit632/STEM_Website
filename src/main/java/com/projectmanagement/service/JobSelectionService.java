@@ -1,6 +1,7 @@
 package com.projectmanagement.service;
 
 import com.projectmanagement.dto.JobSelectionDTO;
+import com.projectmanagement.exception.BadRequestException;
 import com.projectmanagement.model.JobSelection;
 import com.projectmanagement.repo.JobSelectionRepository;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,10 @@ public class JobSelectionService {
      * Create or update the job‐selection record for a candidate.
      */
     public String submitSelection(JobSelectionDTO dto) {
+        if (dto.getBackgroundCleared() == null) {
+            throw new BadRequestException("Background cleared status is required");
+        }
+
         JobSelection entity = repo
             .findByEmail(dto.getEmail())
             .orElseGet(JobSelection::new);
@@ -32,7 +37,7 @@ public class JobSelectionService {
         entity.setBackgroundCleared(dto.getBackgroundCleared());
         // If not cleared, ensure a failure message is provided
         if (!dto.getBackgroundCleared() && (dto.getBackgroundMessage() == null || dto.getBackgroundMessage().isBlank())) {
-            throw new IllegalArgumentException("Background check failed: please provide a failure reason.");
+            throw new BadRequestException("Background check failed: please provide a failure reason");
         }
         entity.setBackgroundMessage(dto.getBackgroundMessage());
         entity.setLastUpdated(LocalDateTime.now());

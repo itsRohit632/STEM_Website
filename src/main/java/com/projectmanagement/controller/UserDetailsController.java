@@ -1,79 +1,56 @@
 package com.projectmanagement.controller;
 
+import com.projectmanagement.dto.UserDetailsDTO;
+import com.projectmanagement.exception.BadRequestException;
 import com.projectmanagement.service.UserExtraDetailsService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.User; // Spring Security User class
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.http.MediaType;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/api/user-details")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class UserDetailsController {
 
-  private final UserExtraDetailsService service;
+    private final UserExtraDetailsService userExtraDetailsService;
 
-  public UserDetailsController(UserExtraDetailsService service) {
-    this.service = service;
-  }
-
-  @PostMapping(
-    path     = "/submit",
-    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
-  )
-  public ResponseEntity<String> submitUserDetails(
-    @AuthenticationPrincipal UserDetails userDetails,
-    @RequestParam String referredBy,
-    @RequestParam String firstName,
-    @RequestParam String lastName,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dob,
-    @RequestParam String eadType,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate eadStartDate,
-    @RequestParam Boolean hasPriorExperience,
-    @RequestParam(required = false) String priorExperienceDetails,
-    @RequestParam String programmingLanguage,
-    @RequestParam String fileType,
-    @RequestParam MultipartFile uploadedFile
-  ) {
-    String email = userDetails.getUsername();
-
-    // map to the right file slot
-    MultipartFile resumeFile  = null, eadFile = null, idProofFile = null;
-    switch (fileType) {
-      case "resume"  -> resumeFile  = uploadedFile;
-      case "ead"     -> eadFile     = uploadedFile;
-      case "idProof" -> idProofFile = uploadedFile;
-      default        -> {
-        return ResponseEntity
-          .badRequest()
-          .body("Unknown fileType: " + fileType);
-      }
+    public UserDetailsController(UserExtraDetailsService userExtraDetailsService) {
+        this.userExtraDetailsService = userExtraDetailsService;
     }
 
-    try {
-      service.saveExtraDetails(
-        email, referredBy, firstName, lastName, dob,
-        eadType, eadStartDate, hasPriorExperience,
-        priorExperienceDetails, programmingLanguage,
-        resumeFile, eadFile, idProofFile
-      );
-      return ResponseEntity.ok(
-        "✅ Your details have been submitted successfully. Our team will contact you soon."
-      );
-    } catch (IOException e) {
-      // log if you have a logger
-      e.printStackTrace();
-      return ResponseEntity
-        .status(500)
-        .body("❌ Failed to save files: " + e.getMessage());
+    @PostMapping(value = "/submit", consumes = "multipart/form-data")
+    public ResponseEntity<String> submit(
+            @ModelAttribute UserDetailsDTO dto
+    ) throws IOException {
+        String result = userExtraDetailsService.saveExtraDetails(
+                dto.getEmail(),
+                dto.getReferredBy(),
+                dto.getFirstName(),
+                dto.getLastName(),
+                parseDate(dto.getDob(), "dob"),
+                dto.getEadType(),
+                parseDate(dto.getEadStartDate(), "eadStartDate"),
+                Boolean.TRUE.equals(dto.getHasPriorExperience()),
+                dto.getPriorExperienceDetails(),
+                dto.getProgrammingLanguage(),
+                dto.getResumeFile(),
+                dto.getEadFile(),
+                dto.getIdProofFile()
+        );
+        return ResponseEntity.ok(result);
     }
-  }
+
+    private LocalDate parseDate(String value, String fieldName) {
+        if (!StringUtils.hasText(value)) {
+            throw new BadRequestException(fieldName + " is required");
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException ex) {
+            throw new BadRequestException(fieldName + " must use ISO date format yyyy-MM-dd");
+        }
+    }
 }

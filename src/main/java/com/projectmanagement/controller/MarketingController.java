@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/marketing")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class MarketingController {
 
     private final MarketingService marketingService;

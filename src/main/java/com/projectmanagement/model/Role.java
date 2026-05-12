@@ -1,4 +1,3 @@
-// com/projectmanagement/model/Role.java
 package com.projectmanagement.model;
 
 import jakarta.persistence.*;

@@ -23,7 +23,7 @@ public class ResumeScreeningDTO {
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }
 
-    public int getCommunication() { return communication; }
+    public Integer getCommunication() { return communication; }
     public void setCommunication(int communication) { this.communication = communication; }
 	/**
 	 * @return the fluency

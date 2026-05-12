@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/stage7")
-@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class ApplicationsAndInterviewUpdatesController {
 
     private final ApplicationsAndInterviewUpdatesService service;

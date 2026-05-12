@@ -2,6 +2,7 @@
 package com.projectmanagement.service;
 
 import com.projectmanagement.dto.ApplicationsAndInterviewUpdatesDTO;
+import com.projectmanagement.exception.BadRequestException;
 import com.projectmanagement.model.ApplicationsAndInterviewUpdates;
 import com.projectmanagement.repo.ApplicationsAndInterviewUpdatesRepository;
 import org.springframework.stereotype.Service;
@@ -24,10 +25,15 @@ public class ApplicationsAndInterviewUpdatesService {
      * enforcing rtrCount >= submissions.
      */
     public String submitUpdates(ApplicationsAndInterviewUpdatesDTO dto) {
+        if (dto.getNumberOfApplications() < 0 || dto.getRtrCount() < 0 || dto.getSubmissions() < 0
+                || dto.getInterviewsScheduled() < 0 || dto.getInterviewsCleared() < 0
+                || dto.getInterviewsRejected() < 0) {
+            throw new BadRequestException("Counts cannot be negative");
+        }
         if (dto.getRtrCount() < dto.getSubmissions()) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                 "RTR count (" + dto.getRtrCount() + 
-                ") must be greater than or equal to submissions (" + dto.getSubmissions() + ")."
+                ") must be greater than or equal to submissions (" + dto.getSubmissions() + ")"
             );
         }
 

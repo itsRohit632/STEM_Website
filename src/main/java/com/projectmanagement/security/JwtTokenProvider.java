@@ -1,80 +1,88 @@
+// src/main/java/com/projectmanagement/security/JwtTokenProvider.java
 package com.projectmanagement.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 
-
-import javax.crypto.spec.SecretKeySpec;
 import java.security.Key;
-import java.util.Base64;
-import java.util.Date;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Component
 public class JwtTokenProvider {
 
     @Value("${jwt.secret}")
-    private String jwtSecret; // Base64-encoded 256-bit key
+    private String jwtSecret;
+
+    @Value("${jwt.expiration:259200000}")
+    private long jwtExpirationMs;
 
     private Key signingKey;
+    private JwtParser jwtParser;
 
     @PostConstruct
     public void init() {
-        byte[] decoded = Base64.getDecoder().decode(jwtSecret);
-        this.signingKey = new SecretKeySpec(decoded, SignatureAlgorithm.HS256.getJcaName());
+        byte[] decodedKey = Base64.getDecoder().decode(jwtSecret);
+        this.signingKey   = Keys.hmacShaKeyFor(decodedKey);
+        this.jwtParser    = Jwts.parserBuilder()
+                                 .setSigningKey(signingKey)
+                                 .build();
     }
 
-    /**
-     * Generate a JWT for the given Authentication.
-     */
     public String generateToken(Authentication authentication) {
         String subject = authentication.getName();
-        Date now = Date.from(ZonedDateTime.now(ZoneId.of("America/New_York")).toInstant());
-        Date expiry = Date.from(
-            ZonedDateTime.now(ZoneId.of("America/New_York"))
-                     .plusDays(3)
-                     .toInstant()
-        );
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + jwtExpirationMs);
 
+        // 1) extract authority strings, e.g. "ROLE_ADMIN"
+        List<String> roles = authentication.getAuthorities().stream()
+            .map(GrantedAuthority::getAuthority)
+            .collect(Collectors.toList());
+
+        // 2) build the token, embedding roles as a claim
         return Jwts.builder()
                    .setSubject(subject)
+                   .claim("roles", roles)
                    .setIssuedAt(now)
                    .setExpiration(expiry)
-                   .signWith(SignatureAlgorithm.HS256, signingKey)
+                   .signWith(signingKey, SignatureAlgorithm.HS256)
                    .compact();
     }
 
-    /**
-     * Extract the username (subject) from the token.
-     */
     public String extractUsername(String token) {
-        Claims claims = Jwts.parser()
-                            .setSigningKey(signingKey)
-                            .parseClaimsJws(token)
-                            .getBody();
-        return claims.getSubject();
+        return jwtParser
+            .parseClaimsJws(token)
+            .getBody()
+            .getSubject();
     }
 
-    /**
-     * Validate that the token is well-formed, unexpired, and matches the user.
-     */
-    public boolean validateToken(String token, UserDetails userDetails) {
-        Claims claims = Jwts.parser()
-                            .setSigningKey(signingKey)
-                            .parseClaimsJws(token)
-                            .getBody();
+    @SuppressWarnings("unchecked")
+    public List<String> extractRoles(String token) {
+        Claims claims = jwtParser.parseClaimsJws(token).getBody();
+        Object raw = claims.get("roles");
+        if (raw instanceof List<?>) {
+            return ((List<?>) raw).stream()
+                     .filter(o -> o instanceof String)
+                     .map(o -> (String) o)
+                     .collect(Collectors.toList());
+        }
+        return Collections.emptyList();
+    }
 
-        String username = claims.getSubject();
-        Date expiration = claims.getExpiration();
-
-        return username.equals(userDetails.getUsername()) && expiration.after(new Date());
+    public boolean validateToken(String token, org.springframework.security.core.userdetails.UserDetails userDetails) {
+        try {
+            Claims body = jwtParser.parseClaimsJws(token).getBody();
+            String username   = body.getSubject();
+            Date expiration   = body.getExpiration();
+            return username.equals(userDetails.getUsername())
+                && expiration.after(new Date());
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 }
